@@ -309,6 +309,7 @@ test('administración: usuarios, parámetros, geografía y métricas con Postgre
             assert.equal(octubre.cuerpo.cargas_por_estado.entregada, 1);
             assert.equal(octubre.cuerpo.cargas_por_estado.cancelada, 1);
             assert.equal(octubre.cuerpo.cargas_por_estado.disponible, 0);
+            assert.equal(octubre.cuerpo.cargas_por_estado.vencida, 0);
             assert.equal(octubre.cuerpo.tiempo_promedio_asignacion_horas, 4);
             assert.equal(octubre.cuerpo.tiempo_promedio_entrega_horas, 48);
             assert.equal(octubre.cuerpo.tasa_cumplimiento, 0.5);
@@ -366,6 +367,20 @@ test('administración: usuarios, parámetros, geografía y métricas con Postgre
             for (const consulta of ['?periodo=mes', '?periodo=todo&fecha_desde=2026-10-01']) {
                 assert.equal((await pedir(`/metricas${consulta}`, 1)).estado, 400, consulta);
             }
+
+            // Vencidas: abiertas con el retiro ya pasado. Se cuentan aparte; sin
+            // fecha o con fecha futura siguen en su estado.
+            await db.query(`INSERT INTO CARGA (id_carga,id_localidad_origen,id_localidad_destino,tipo_carga,peso_kg,fecha,
+                estado_actual,id_admin_creador,creado_en) VALUES
+                (5,'30000001','82000001','Soja',1000,'2020-01-01','disponible',1,'2024-03-05 09:00'),
+                (6,'30000001','82000001','Soja',1000,'2020-01-01','pendiente',1,'2024-03-05 09:00'),
+                (7,'30000001','82000001','Soja',1000,NULL,'disponible',1,'2024-03-05 09:00'),
+                (8,'30000001','82000001','Soja',1000,'2099-01-01','pendiente',1,'2024-03-05 09:00')`);
+            const marzo = (await pedir('/metricas?fecha_desde=2024-03-01&fecha_hasta=2024-03-31', 1)).cuerpo;
+            assert.equal(marzo.cargas_por_estado.vencida, 2);
+            assert.equal(marzo.cargas_por_estado.disponible, 1);
+            assert.equal(marzo.cargas_por_estado.pendiente, 1);
+            assert.equal(marzo.total_cargas, 4);
         });
     } finally {
         if (servidor) await new Promise((resolve) => servidor.close(resolve));

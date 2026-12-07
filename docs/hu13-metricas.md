@@ -33,8 +33,10 @@ están guardadas.
   "periodo": { "fecha_desde": "2026-08-01", "fecha_hasta": "2026-08-31" },
   "cargas_por_estado": {
     "disponible": 1, "pendiente": 1, "aceptada": 1,
-    "en_viaje": 1, "entregada": 3, "cancelada": 1
-  },           // los seis estados siempre presentes, 0 si no hubo ninguna
+    "en_viaje": 1, "entregada": 3, "cancelada": 1, "vencida": 0
+  },           // los seis estados y "vencida" siempre presentes, 0 si no hubo ninguna.
+               // "vencida" = disponible/pendiente con fecha de retiro anterior a hoy (Argentina);
+               // se cuenta aparte, no suma en "disponible" ni "pendiente"
   "total_cargas": 8,
   "tiempo_promedio_asignacion_horas": 11.6,  // número o null si no hay tramos en el período
   "tiempo_promedio_entrega_horas": 80,       // número o null

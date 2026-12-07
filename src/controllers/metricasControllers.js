@@ -16,8 +16,12 @@
 const pool = require('../db');
 const { esFechaValida } = require('../validators/carga');
 
-/** Los seis estados del ciclo de vida, en el orden que espera el panel. */
-const ESTADOS_RESPUESTA = ['disponible', 'pendiente', 'aceptada', 'en_viaje', 'entregada', 'cancelada'];
+/**
+ * Los seis estados del ciclo de vida más la categoría "vencida", en el orden
+ * que espera el panel. `vencida` no es un estado de la base: es una carga
+ * 'disponible' o 'pendiente' cuya fecha de retiro ya pasó (ver la consulta).
+ */
+const ESTADOS_RESPUESTA = ['disponible', 'pendiente', 'aceptada', 'en_viaje', 'entregada', 'cancelada', 'vencida'];
 
 /** Cuántos días hacia atrás mirar cuando no llega ningún filtro de fecha. */
 const DIAS_PERIODO_POR_DEFECTO = 30;
@@ -164,7 +168,8 @@ const resolverPeriodo = (query) => {
  *
  * - `cargas_por_estado` / `total_cargas`: cargas cuyo `creado_en` cae en el
  *   período, agrupadas por `estado_actual` DE HOY (no por el estado que
- *   tenían durante el período). Los seis estados siempre están presentes,
+ *   tenían durante el período). Los seis estados y `vencida` (disponibles o
+ *   pendientes con la fecha de retiro ya pasada, que no se cuentan en esos dos) siempre están presentes,
  *   en 0 si no hubo ninguna.
  * - `tiempo_promedio_asignacion_horas`: promedio, en horas, del tramo desde
  *   la primera vez que cada carga pasó a `pendiente` hasta la primera vez
@@ -234,11 +239,21 @@ const obtenerMetricas = async (req, res) => {
         ] = await Promise.all([
             // Cargas por estado y total: filtra por fecha de alta, agrupa por el
             // estado actual (no el histórico).
+            // 'vencida': carga abierta (disponible/pendiente) con fecha de retiro
+            // anterior a hoy. Mismo criterio que `retiroVencido` del frontend:
+            // sin fecha ("a coordinar") nunca vence, y "hoy" es el de Argentina.
+            // Se cuenta aparte: no suma a 'disponible' ni a 'pendiente'.
             pool.query(
-                `SELECT estado_actual, COUNT(*)::int AS cantidad
+                `SELECT CASE
+                            WHEN estado_actual IN ('disponible', 'pendiente')
+                                 AND fecha < (NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date
+                            THEN 'vencida'
+                            ELSE estado_actual
+                        END AS estado_actual,
+                        COUNT(*)::int AS cantidad
                  FROM CARGA
                  WHERE creado_en >= $1::date AND creado_en < $2::date
-                 GROUP BY estado_actual`,
+                 GROUP BY 1`,
                 [fechaDesde, fechaHastaExclusiva]
             ),
 

@@ -32,7 +32,7 @@ test('HU11: API y PostgreSQL reales, permisos, entrega y reputación', {
         await db.query("INSERT INTO LOCALIDAD VALUES ('30000001','30','Paraná','Paraná',-31.73,-60.52),('30000002','30','Otra localidad','Prueba',-32,-60)");
         for (const [id, estado, asignado] of [[1,'entregada',2],[2,'en_viaje',2],[3,'cancelada',2],[4,'disponible',null],[5,'entregada',2]]) {
             await db.query(`INSERT INTO CARGA (id_carga,id_localidad_origen,id_localidad_destino,tipo_carga,peso_kg,fecha,estado_actual,id_admin_creador,id_camionero_asignado)
-                VALUES ($1,'30000001','30000002','Prueba',1000,'2026-12-01',$2,1,$3)`, [id, estado, asignado]);
+                VALUES ($1,'30000001','30000002','Prueba',1000,'2099-12-01',$2,1,$3)`, [id, estado, asignado]);
         }
         process.env.JWT_SECRET = randomBytes(32).toString('hex');
         require.cache[require.resolve('../src/db')] = { exports: db };
@@ -138,7 +138,7 @@ test('HU11: API y PostgreSQL reales, permisos, entrega y reputación', {
         await t.test('historial conserva más de diez, pagina y descarta antiguas del promedio', async () => {
             for (let i = 10; i < 32; i++) {
                 await db.query(`INSERT INTO CARGA (id_carga,id_localidad_origen,id_localidad_destino,tipo_carga,peso_kg,fecha,estado_actual,id_admin_creador,id_camionero_asignado)
-                    VALUES ($1,'30000001','30000002','Prueba',1000,'2026-12-01','entregada',1,4)`, [i]);
+                    VALUES ($1,'30000001','30000002','Prueba',1000,'2099-12-01','entregada',1,4)`, [i]);
                 await db.query(`INSERT INTO CALIFICACION (id_emisor,id_receptor,id_carga,puntaje,creado_en)
                     VALUES (1,4,$1,$2,'2026-11-02T12:00:00Z')`, [i, i < 22 ? 1 : 5]);
             }
